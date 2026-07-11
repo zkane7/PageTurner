@@ -1,122 +1,109 @@
 import logging
 
-import fitz  # PyMuPDF
+import fitz
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
     QWidget,
-    QLabel,
+    QGraphicsView,
+    QGraphicsScene,
+    QGraphicsPixmapItem,
     QHBoxLayout,
-    QSizePolicy,
 )
 
 from cache import PageCache
 
 
 class PDFViewer(QWidget):
+
     def __init__(self):
         super().__init__()
-
-        logging.info("Creating PDF viewer")
 
         self.document = None
         self.current_page = 0
 
         self.cache = PageCache(
             max_pages=10,
-            zoom=5.0
+            zoom=3.0
         )
 
-        self.left_page = QLabel()
-        self.right_page = QLabel()
+        self.scene = QGraphicsScene()
 
-        self._setup_labels()
+        self.view = QGraphicsView(
+            self.scene
+        )
+
+        self.view.setAlignment(
+            Qt.AlignCenter
+        )
+
+        self.view.setBackgroundBrush(
+            Qt.black
+        )
+
+        self.left_page_item = QGraphicsPixmapItem()
+        self.right_page_item = QGraphicsPixmapItem()
+
+        self.scene.addItem(
+            self.left_page_item
+        )
+
+        self.scene.addItem(
+            self.right_page_item
+        )
 
         layout = QHBoxLayout()
-        layout.setContentsMargins(20, 20, 20, 20)
-        layout.setSpacing(20)
 
-        layout.addWidget(self.left_page)
-        layout.addWidget(self.right_page)
-
-        self.setLayout(layout)
-
-        self.setStyleSheet(
-            """
-            QWidget {
-                background-color: black;
-            }
-            """
+        layout.addWidget(
+            self.view
         )
 
-    def _setup_labels(self):
-        for label in (
-            self.left_page,
-            self.right_page
-        ):
-            label.setAlignment(
-                Qt.AlignCenter
-            )
+        self.setLayout(
+            layout
+        )
 
-            label.setSizePolicy(
-                QSizePolicy.Expanding,
-                QSizePolicy.Expanding
-            )
-
-            label.setStyleSheet(
-                """
-                QLabel {
-                    background-color: black;
-                }
-                """
-            )
 
     def load_pdf(self, filename):
 
         logging.info(
-            f"Loading PDF: {filename}"
+            f"Loading PDF {filename}"
         )
 
-        self.document = fitz.open(filename)
-
-        self.current_page = 0
+        self.document = fitz.open(
+            filename
+        )
 
         self.cache.set_document(
             self.document
         )
 
+        self.current_page = 0
+
         self.render_pages()
 
-        # Start filling cache around first page
-        self.cache.preload(
-            self.current_page
-        )
 
     def render_pages(self):
 
-        if not self.document:
-            return
-
-        self._display_page(
+        self.display_page(
             self.current_page,
-            self.left_page
+            self.left_page_item
         )
 
-        self._display_page(
+        self.display_page(
             self.current_page + 1,
-            self.right_page
+            self.right_page_item
         )
 
-        # Prepare upcoming pages
         self.cache.preload(
             self.current_page
         )
 
-    def _display_page(
+
+    def display_page(
         self,
         page_number,
-        label
+        item
     ):
 
         pixmap = self.cache.get_page(
@@ -124,99 +111,60 @@ class PDFViewer(QWidget):
         )
 
         if pixmap is None:
-            label.clear()
+            item.setPixmap(
+                QPixmap()
+            )
             return
 
-        scaled = pixmap.scaled(
-            label.contentsRect().size(),
-            #Qt.KeepAspectRatio,
-            Qt.IgnoreAspectRatio,
-            Qt.SmoothTransformation
-            #Qt.FastTransformation
+        item.setPixmap(
+            pixmap
         )
 
-        label.setPixmap(
-            scaled
+        item.setOffset(
+            0,
+            0
         )
+
 
     def next_page(self):
 
         if not self.document:
             return
 
-        if self.current_page + 2 < len(
-            self.document
-        ):
+        if self.current_page + 2 < len(self.document):
 
             self.current_page += 2
 
-            logging.info(
-                f"Next spread: "
-                f"{self.current_page + 1}"
-            )
-
             self.render_pages()
 
-    def previous_page(self):
 
-        if not self.document:
-            return
+    def previous_page(self):
 
         if self.current_page >= 2:
 
             self.current_page -= 2
 
-            logging.info(
-                f"Previous spread: "
-                f"{self.current_page + 1}"
-            )
-
             self.render_pages()
 
-    def resizeEvent(self, event):
-
-        # Only rescale existing images
-        if self.document:
-            self._display_page(
-                self.current_page,
-                self.left_page
-            )
-
-            self._display_page(
-                self.current_page + 1,
-                self.right_page
-            )
-
-        super().resizeEvent(event)
 
     def go_to_page(self, page_number):
-        """
-        Jump to a specific PDF page.
-
-        User enters pages starting at 1.
-        Internally pages start at 0.
-        """
 
         if not self.document:
             return
 
-        # Convert human page number to zero-based
-        target = page_number - 1
+        page = page_number - 1
 
-        if target < 0:
-            target = 0
-
-        if target >= len(self.document):
-            target = len(self.document) - 1
-
-        # Make even pages start a spread
-        self.current_page = target
-
-        if self.current_page % 2 != 0:
-            self.current_page -= 1
-
-        logging.info(
-            f"Jumping to page {self.current_page + 1}"
+        page = max(
+            0,
+            min(
+                page,
+                len(self.document)-1
+            )
         )
+
+        if page % 2:
+            page -= 1
+
+        self.current_page = page
 
         self.render_pages()
