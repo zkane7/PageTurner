@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (
 from settings import Settings
 from midi import MIDIManager
 from viewer import PDFViewer
-from PySide6.QtWidgets import QDialog, QLabel, QVBoxLayout
+from PySide6.QtWidgets import QDialog, QLabel, QVBoxLayout, QInputDialog
 
 class MainWindow(QMainWindow):
     def __init__(self):
@@ -95,6 +95,22 @@ class MainWindow(QMainWindow):
         fullscreen_action.setShortcut(QKeySequence("F11"))
         fullscreen_action.triggered.connect(self.toggle_fullscreen)
         toolbar.addAction(fullscreen_action)
+
+        toolbar.addSeparator()
+
+        # Go to page
+        goto_action = QAction(
+            "Go To Page",
+            self
+        )
+
+        goto_action.triggered.connect(
+            self.goto_page
+        )
+
+        toolbar.addAction(
+            goto_action
+        )
 
     def open_pdf(self):
         filename, _ = QFileDialog.getOpenFileName(
@@ -226,3 +242,24 @@ class MainWindow(QMainWindow):
         self.midi.stop()
 
         event.accept()
+
+    def goto_page(self):
+
+        if not self.viewer.document:
+            return
+
+        page_count = len(
+            self.viewer.document
+        )
+
+        page, ok = QInputDialog.getInt(
+            self,
+            "Go To Page",
+            f"Page number (1-{page_count}):",
+            self.viewer.current_page + 1,
+            1,
+            page_count
+        )
+
+        if ok:
+            self.viewer.go_to_page(page)

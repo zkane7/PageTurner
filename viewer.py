@@ -188,3 +188,35 @@ class PDFViewer(QWidget):
             )
 
         super().resizeEvent(event)
+
+    def go_to_page(self, page_number):
+        """
+        Jump to a specific PDF page.
+
+        User enters pages starting at 1.
+        Internally pages start at 0.
+        """
+
+        if not self.document:
+            return
+
+        # Convert human page number to zero-based
+        target = page_number - 1
+
+        if target < 0:
+            target = 0
+
+        if target >= len(self.document):
+            target = len(self.document) - 1
+
+        # Make even pages start a spread
+        self.current_page = target
+
+        if self.current_page % 2 != 0:
+            self.current_page -= 1
+
+        logging.info(
+            f"Jumping to page {self.current_page + 1}"
+        )
+
+        self.render_pages()
