@@ -263,3 +263,29 @@ class MainWindow(QMainWindow):
 
         if ok:
             self.viewer.go_to_page(page)
+
+
+    def keyPressEvent(self, event):
+
+        if event.key() == Qt.Key_P:
+
+            self.viewer.view.enable_drawing(
+                True
+            )
+
+            logging.info(
+                "Drawing enabled"
+            )
+
+        elif event.key() == Qt.Key_Escape:
+
+            self.viewer.view.enable_drawing(
+                False
+            )
+
+            logging.info(
+                "Drawing disabled"
+            )
+
+        else:
+            super().keyPressEvent(event)
